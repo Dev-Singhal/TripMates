@@ -4,6 +4,7 @@ const otpTimer = document.querySelector("#otpTimer");
 let current = 0;
 let otpCountdown = 38;
 let otpInterval;
+let onboardingInitialised = false; // refreshOnboarding() waits until the whole script has loaded
 
 function updateOtpTimer() {
   if (!otpTimer) return;
@@ -33,8 +34,13 @@ function updateProgress() {
   const step = progressSteps[current];
   progressBar.hidden = !step;
   if (!step) return;
-  progressFill.style.width = `${(step / 4) * 100}%`;
-  progressBar.setAttribute("aria-valuenow", step);
+  // Within a step that has several sub-questions, fill the step's segment a little at a time.
+  const steps = stepsOf(screens[current]);
+  const index = Number(screens[current].dataset.substep || 0);
+  const fraction = steps.length > 1 ? (index + 1) / steps.length : 1;
+  const done = step - 1 + fraction;
+  progressFill.style.width = `${(done / 4) * 100}%`;
+  progressBar.setAttribute("aria-valuenow", done.toFixed(2));
 }
 
 function showScreen(index, enterAnimation) {
@@ -54,7 +60,12 @@ function showScreen(index, enterAnimation) {
   document.querySelector("#statusBar")?.classList.toggle("light", screens[current].dataset.status === "light");
   closeDatePicker();
   if (screens[current].querySelector(".q-step")) setSubStep(screens[current], 0);
-  if (current === 2) startOtpCountdown();
+  updateProgress();
+  if (current === 2) {
+    document.querySelectorAll(".otp-grid input").forEach((input) => (input.value = ""));
+    startOtpCountdown();
+  }
+  refreshOnboarding();
 }
 
 document.querySelector("[data-prev]")?.addEventListener("click", () => showScreen(current - 1));
@@ -73,6 +84,8 @@ function setSubStep(screen, index) {
     if (!cta.dataset.finalLabel) cta.dataset.finalLabel = cta.textContent.trim();
     cta.textContent = index === steps.length - 1 ? cta.dataset.finalLabel : "Continue";
   }
+  if (screens[current] === screen) updateProgress();
+  refreshOnboarding();
 }
 
 document.querySelectorAll(".screen").forEach((screen) => {
@@ -1138,3 +1151,122 @@ document.addEventListener("keydown", (event) => {
   const cta = screen.querySelector(".primary-button");
   if (cta && !cta.disabled) cta.click();
 });
+
+
+// ---------- Onboarding: back button, disabled Continue, and carrying your details through the app ----------
+const user = { first: "", last: "", birth: "", city: "" };
+
+function ageFromBirth(value) {
+  const m = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return null;
+  const today = new Date();
+  let age = today.getFullYear() - Number(m[3]);
+  const hadBirthday = today.getMonth() + 1 > Number(m[2]) || (today.getMonth() + 1 === Number(m[2]) && today.getDate() >= Number(m[1]));
+  if (!hadBirthday) age -= 1;
+  return age;
+}
+
+function captureUser() {
+  const names = document.querySelectorAll('[data-screen="3"] .joined-fields .field');
+  user.first = (names[0]?.value || "").trim();
+  user.last = (names[1]?.value || "").trim();
+  user.birth = (birthdateInput?.value || "").trim();
+  user.city = (document.querySelector('[data-screen="3"] input.field[placeholder="Location"]')?.value || "").trim();
+}
+
+function setLocationText(el, text) {
+  const textNode = [...el.childNodes].reverse().find((n) => n.nodeType === 3 && n.textContent.trim());
+  if (textNode) textNode.textContent = text;
+  else el.appendChild(document.createTextNode(text));
+}
+
+function applyUser() {
+  if (!user.first) return; // keep the sample data until a name has been entered
+  const fullName = [user.first, user.last].filter(Boolean).join(" ");
+  document.querySelectorAll("[data-user-first]").forEach((el) => (el.textContent = user.first));
+
+  const profile = document.querySelector('[data-screen="9"]');
+  profile.querySelector(".profile-name").textContent = fullName;
+  const wrap = profile.querySelector(".profile-avatar-wrap");
+  let initials = wrap.querySelector(".profile-avatar-initials");
+  if (!initials) {
+    initials = document.createElement("div");
+    initials.className = "profile-avatar-initials";
+    wrap.appendChild(initials);
+  }
+  initials.textContent = ((user.first[0] || "") + (user.last[0] || "")).toUpperCase();
+  wrap.querySelector(".profile-avatar").hidden = true;
+
+  const age = validateBirthdate(user.birth) ? ageFromBirth(user.birth) : null;
+  const youRow = document.querySelector("[data-user-row]");
+  const youAge = youRow?.querySelector(".group-info-member-meta span");
+  if (age !== null) {
+    profile.querySelector(".profile-meta-row span").textContent = `${age} yrs`;
+    if (youAge) youAge.textContent = `${age} yrs`;
+  }
+  if (user.city) {
+    setLocationText(profile.querySelector(".profile-meta-location"), ` ${user.city}`);
+    const youLoc = youRow?.querySelector(".group-info-member-location");
+    if (youLoc) setLocationText(youLoc, user.city);
+    const tripCity = document.querySelector("[data-user-city]");
+    if (tripCity) tripCity.value = user.city;
+  }
+}
+
+function hasSelected(group) {
+  return !!group?.querySelector(".selected");
+}
+
+function onboardingReady(screenNumber, subStep) {
+  const s = (n) => document.querySelector(`[data-screen="${n}"]`);
+  if (screenNumber === 1) return /^\S+@\S+\.\S+$/.test((s(1).querySelector('input[type="email"]').value || "").trim());
+  if (screenNumber === 3) {
+    const age = ageFromBirth(user.birth);
+    return !!user.first && !!user.last && validateBirthdate(user.birth) && age !== null && age >= 18 &&
+      hasSelected(s(3).querySelector(".gender-select")) && !!user.city;
+  }
+  if (screenNumber === 4) {
+    const groups = s(4).querySelectorAll(".option-select");
+    if (subStep === 0) return hasSelected(groups[0]) && hasSelected(groups[1]);
+    return hasSelected(groups[2]) && s(4).querySelectorAll(".chips .selected").length >= 3;
+  }
+  if (screenNumber === 5) {
+    if (subStep === 1) return document.querySelectorAll("#langChips > *").length >= 1; // gender preference is optional ("if any")
+    return true;
+  }
+  return true;
+}
+
+function refreshOnboarding() {
+  if (!onboardingInitialised) return;
+  captureUser();
+  applyUser();
+  [1, 3, 4, 5].forEach((n) => {
+    const screen = document.querySelector(`[data-screen="${n}"]`);
+    const cta = screen?.querySelector(".primary-button");
+    if (!cta) return;
+    cta.disabled = !onboardingReady(n, Number(screen.dataset.substep || 0));
+  });
+}
+
+const ONBOARDING_BACK = { 2: 1, 3: 2, 4: 3, 5: 4, 20: 5 };
+
+function onboardingBack() {
+  const screen = screens[current];
+  const steps = stepsOf(screen);
+  const index = Number(screen.dataset.substep || 0);
+  if (steps.length && index > 0) {
+    setSubStep(screen, index - 1);
+    return;
+  }
+  const target = ONBOARDING_BACK[current];
+  if (target === undefined) return;
+  showScreen(target);
+  const targetSteps = stepsOf(screens[current]);
+  if (targetSteps.length) setSubStep(screens[current], targetSteps.length - 1); // land on the last question
+}
+
+document.querySelectorAll("[data-onb-back]").forEach((button) => button.addEventListener("click", onboardingBack));
+["input", "click", "change"].forEach((type) => document.addEventListener(type, () => setTimeout(refreshOnboarding, 0)));
+onboardingInitialised = true;
+refreshOnboarding();
