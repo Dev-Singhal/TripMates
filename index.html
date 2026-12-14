@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TripMates Onboarding</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -79,6 +80,7 @@
               <button class="field-option" type="button">Female</button>
               <button class="field-option" type="button">Others</button>
             </div>
+            <p class="help">Only used to match you with suitable travel companions.</p>
             <input class="field" type="text" placeholder="Location" />
             <p class="help">This will help us recommend best companions for you</p>
             <button class="primary-button" type="button" data-next>Continue</button>
@@ -671,9 +673,13 @@
           <div class="content trip-content">
             <div class="trip-map-group">
               <div class="trip-map-wrap">
-                <img src="./assets/verify/map-preview.png" alt="" />
+                <div id="tripMap" class="trip-map" aria-label="Map"></div>
+                <img class="trip-map-fallback" src="./assets/verify/map-preview.png" alt="" />
               </div>
-              <input class="field" type="text" placeholder="Location" />
+              <div class="place-field">
+                <input class="field" id="tripLocation" type="text" placeholder="Location" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="tripSuggestions" />
+                <ul class="place-suggestions" id="tripSuggestions" role="listbox" hidden></ul>
+              </div>
             </div>
             <button type="button" class="primary-button" data-next>Continue</button>
           </div>
@@ -1637,6 +1643,7 @@
       </div>
       </section>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="./script.js"></script>
   </body>
 </html>
