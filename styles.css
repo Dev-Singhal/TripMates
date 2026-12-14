@@ -4026,3 +4026,85 @@ h2 {
   font-weight: 700;
   cursor: pointer;
 }
+
+
+/* Disabled primary buttons (onboarding until details are filled in) */
+.primary-button:disabled {
+  background: #e4e4e7;
+  color: #a1a1aa;
+  cursor: not-allowed;
+}
+
+/* Back button in onboarding headers */
+.onb-back {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Profile screen: no consent line, so the button follows the last caption */
+.profile-content > .help + .primary-button {
+  margin-top: 24px;
+}
+
+/* Initials avatar for the signed-up user's own profile */
+.profile-avatar-initials {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: #fde7ee;
+  color: var(--accent);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* ID verification: title sits below the header, privacy note added */
+.verify-title {
+  top: 147px;
+}
+
+.verify-subtitle {
+  top: 178px;
+}
+
+.verify-privacy {
+  position: absolute;
+  left: 24px;
+  top: 226px;
+  width: 354px;
+  max-width: calc(100% - 48px);
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-radius: 8px;
+  background: #f4f4f5;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.verify-privacy svg {
+  flex: 0 0 18px;
+  margin-top: 1px;
+}
+
+.verify-file-preview {
+  top: 296px;
+}
+
+.verify-file-image {
+  height: 110px;
+}
