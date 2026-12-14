@@ -65,6 +65,7 @@ function showScreen(index, enterAnimation) {
     document.querySelectorAll(".otp-grid input").forEach((input) => (input.value = ""));
     startOtpCountdown();
   }
+  if (current === 11) initTripMap();
   refreshOnboarding();
 }
 
@@ -1270,3 +1271,153 @@ document.querySelectorAll("[data-onb-back]").forEach((button) => button.addEvent
 ["input", "click", "change"].forEach((type) => document.addEventListener(type, () => setTimeout(refreshOnboarding, 0)));
 onboardingInitialised = true;
 refreshOnboarding();
+
+
+// ---------- Create Trip: real map (OpenStreetMap via Leaflet) + place suggestions ----------
+// name, region, latitude, longitude. Shown instantly; Photon (free OpenStreetMap search) adds any other place when online.
+const TRIP_PLACES = [
+  ["Goa", "India", 15.4909, 73.8278], ["Jaipur", "Rajasthan, India", 26.9124, 75.7873], ["Manali", "Himachal Pradesh, India", 32.2396, 77.1887],
+  ["Leh", "Ladakh, India", 34.1526, 77.577], ["Udaipur", "Rajasthan, India", 24.5854, 73.7125], ["Rishikesh", "Uttarakhand, India", 30.0869, 78.2676],
+  ["Agra", "Uttar Pradesh, India", 27.1767, 78.0081], ["Mussoorie", "Uttarakhand, India", 30.4598, 78.0644], ["Dharamshala", "Himachal Pradesh, India", 32.219, 76.3234],
+  ["Nainital", "Uttarakhand, India", 29.3919, 79.4542], ["Udupi", "Karnataka, India", 13.3409, 74.7421], ["Shimla", "Himachal Pradesh, India", 31.1048, 77.1734],
+  ["Varanasi", "Uttar Pradesh, India", 25.3176, 82.9739], ["Jaisalmer", "Rajasthan, India", 26.9157, 70.9083], ["Jodhpur", "Rajasthan, India", 26.2389, 73.0243],
+  ["Pushkar", "Rajasthan, India", 26.4897, 74.5511], ["Amritsar", "Punjab, India", 31.634, 74.8723], ["Darjeeling", "West Bengal, India", 27.036, 88.2627],
+  ["Gangtok", "Sikkim, India", 27.3389, 88.6065], ["Srinagar", "Jammu and Kashmir, India", 34.0837, 74.7973], ["Kasol", "Himachal Pradesh, India", 32.01, 77.315],
+  ["Spiti Valley", "Himachal Pradesh, India", 32.2276, 78.071], ["Auli", "Uttarakhand, India", 30.5266, 79.5654], ["Jim Corbett", "Uttarakhand, India", 29.53, 78.7747],
+  ["Ranthambore", "Rajasthan, India", 26.0173, 76.5026], ["Khajuraho", "Madhya Pradesh, India", 24.8318, 79.9199], ["Mumbai", "Maharashtra, India", 19.076, 72.8777],
+  ["Pune", "Maharashtra, India", 18.5204, 73.8567], ["Delhi", "India", 28.6139, 77.209], ["Bengaluru", "Karnataka, India", 12.9716, 77.5946],
+  ["Hyderabad", "Telangana, India", 17.385, 78.4867], ["Chennai", "Tamil Nadu, India", 13.0827, 80.2707], ["Kolkata", "West Bengal, India", 22.5726, 88.3639],
+  ["Kochi", "Kerala, India", 9.9312, 76.2673], ["Munnar", "Kerala, India", 10.0889, 77.0595], ["Alleppey", "Kerala, India", 9.4981, 76.3388],
+  ["Pondicherry", "India", 11.9416, 79.8083], ["Hampi", "Karnataka, India", 15.335, 76.46], ["Gokarna", "Karnataka, India", 14.5479, 74.3188],
+  ["Ooty", "Tamil Nadu, India", 11.4102, 76.695], ["Mysuru", "Karnataka, India", 12.2958, 76.6394], ["Coorg", "Karnataka, India", 12.4244, 75.7382],
+  ["Port Blair", "Andaman and Nicobar, India", 11.6234, 92.7265], ["Ahmedabad", "Gujarat, India", 23.0225, 72.5714], ["Rann of Kutch", "Gujarat, India", 23.7337, 69.8597],
+];
+
+const PIN_SVG = '<svg width="30" height="40" viewBox="0 0 30 40" fill="none"><path d="M15 0C6.7 0 0 6.6 0 14.8 0 25.6 15 40 15 40s15-14.4 15-25.2C30 6.6 23.3 0 15 0z" fill="#F31260"/><circle cx="15" cy="14.5" r="5.5" fill="#fff"/></svg>';
+const PLACE_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1116 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+
+let tripMap;
+let tripMarker;
+let tripItems = [];
+let tripActive = -1;
+let tripSearchTimer;
+let tripSearchAbort;
+
+function initTripMap() {
+  const el = document.querySelector("#tripMap");
+  if (!el || !window.L) return; // map library unavailable: the static map image stays
+  if (!tripMap) {
+    tripMap = L.map(el, { attributionControl: false, scrollWheelZoom: false, minZoom: 2, worldCopyJump: true }).setView([22.5, 79], 4);
+    L.control.attribution({ prefix: false }).addAttribution("© OpenStreetMap contributors").addTo(tripMap);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 })
+      .on("tileload", () => el.closest(".trip-map-wrap").classList.add("map-ready"))
+      .addTo(tripMap);
+  }
+  setTimeout(() => tripMap.invalidateSize(), 60);
+}
+
+function localPlaces(query) {
+  const q = query.trim().toLowerCase();
+  const list = TRIP_PLACES.map(([name, region, lat, lng]) => ({ name, region, lat, lng }));
+  if (!q) return list.slice(0, 5); // popular places before typing
+  const byName = list.filter((p) => p.name.toLowerCase().includes(q));
+  // Region words (a state name) only count from 4 letters, so "man" does not match Andaman.
+  const byRegion = q.length < 4 ? [] : list.filter((p) => !byName.includes(p) && p.region.toLowerCase().split(/[\s,]+/).some((w) => w.startsWith(q)));
+  byName.sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)));
+  return [...byName, ...byRegion].slice(0, 5);
+}
+
+async function remotePlaces(query, signal) {
+  const response = await fetch(`https://photon.komoot.io/api/?limit=5&lang=en&q=${encodeURIComponent(query)}`, { signal });
+  if (!response.ok) return [];
+  const data = await response.json();
+  return (data.features || [])
+    .map((f) => {
+      const p = f.properties || {};
+      const name = p.name || p.city || p.state || "";
+      const region = [p.state && p.state !== name ? p.state : "", p.country].filter(Boolean).join(", ");
+      return { name, region, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+    })
+    .filter((p) => p.name);
+}
+
+function renderSuggestions(items) {
+  const list = document.querySelector("#tripSuggestions");
+  const input = document.querySelector("#tripLocation");
+  tripItems = items;
+  tripActive = -1;
+  list.innerHTML = "";
+  items.forEach((item, i) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.innerHTML = `${PLACE_ICON}<div><strong></strong><span></span></div>`;
+    li.querySelector("strong").textContent = item.name;
+    li.querySelector("span").textContent = item.region;
+    li.addEventListener("mousedown", (event) => {
+      event.preventDefault(); // keep focus so the list does not close before the pick registers
+      choosePlace(item);
+    });
+    list.appendChild(li);
+  });
+  list.hidden = items.length === 0;
+  input.setAttribute("aria-expanded", String(items.length > 0));
+}
+
+function closeSuggestions() {
+  const list = document.querySelector("#tripSuggestions");
+  if (!list) return;
+  list.hidden = true;
+  document.querySelector("#tripLocation").setAttribute("aria-expanded", "false");
+}
+
+function choosePlace(item) {
+  const input = document.querySelector("#tripLocation");
+  input.value = item.region ? `${item.name}, ${item.region}` : item.name;
+  closeSuggestions();
+  if (!tripMap) return;
+  if (tripMarker) tripMarker.remove();
+  tripMarker = L.marker([item.lat, item.lng], { icon: L.divIcon({ className: "trip-pin", html: PIN_SVG, iconSize: [30, 40], iconAnchor: [15, 40] }) }).addTo(tripMap);
+  tripMap.flyTo([item.lat, item.lng], 10, { duration: 0.8 });
+}
+
+function searchPlaces(query) {
+  const local = localPlaces(query);
+  renderSuggestions(local);
+  clearTimeout(tripSearchTimer);
+  if (tripSearchAbort) tripSearchAbort.abort();
+  if (query.trim().length < 3) return;
+  tripSearchTimer = setTimeout(async () => {
+    tripSearchAbort = new AbortController();
+    try {
+      const remote = await remotePlaces(query.trim(), tripSearchAbort.signal);
+      const seen = new Set(local.map((p) => p.name.toLowerCase()));
+      const extra = remote.filter((p) => !seen.has(p.name.toLowerCase()));
+      if (document.activeElement === document.querySelector("#tripLocation")) renderSuggestions([...local, ...extra].slice(0, 6));
+    } catch (error) {
+      /* offline or blocked: the built-in list is enough */
+    }
+  }, 300);
+}
+
+(function initPlaceSearch() {
+  const input = document.querySelector("#tripLocation");
+  if (!input) return;
+  input.addEventListener("focus", () => searchPlaces(input.value));
+  input.addEventListener("input", () => searchPlaces(input.value));
+  input.addEventListener("blur", () => setTimeout(closeSuggestions, 120));
+  input.addEventListener("keydown", (event) => {
+    const items = [...document.querySelectorAll("#tripSuggestions li")];
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!items.length) return;
+      tripActive = (tripActive + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items.forEach((li, i) => li.classList.toggle("active", i === tripActive));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const pick = tripItems[tripActive >= 0 ? tripActive : 0];
+      if (pick && !document.querySelector("#tripSuggestions").hidden) choosePlace(pick);
+    } else if (event.key === "Escape") {
+      closeSuggestions();
+    }
+  });
+})();
