@@ -22,7 +22,8 @@ body {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -4107,4 +4108,113 @@ h2 {
 
 .verify-file-image {
   height: 110px;
+}
+
+
+/* Create Trip: the Back button was covered by the full-width title */
+.trip-back {
+  z-index: 3;
+}
+
+.trip-step-title {
+  pointer-events: none;
+}
+
+/* Activity chips stay on one line */
+.chips button {
+  white-space: nowrap;
+}
+
+.chips.trip-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chips.trip-chips-grid button {
+  width: auto;
+  justify-self: auto;
+  padding: 4px 16px;
+}
+
+/* Profile: gender note sits close to the field */
+.profile-content > .field-select + .help {
+  margin-top: 4px;
+}
+
+/* Create Trip: real map + place suggestions */
+.trip-map-wrap {
+  position: relative;
+  isolation: isolate;
+}
+
+.trip-map-wrap .trip-map {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  background: #e9edf1;
+  font-family: inherit;
+}
+
+.trip-map-wrap.map-ready .trip-map {
+  opacity: 1;
+}
+
+.trip-pin {
+  background: none;
+  border: 0;
+}
+
+.place-field {
+  position: relative;
+}
+
+.place-suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 20;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  max-height: 232px;
+  overflow-y: auto;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
+.place-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  line-height: 1.25;
+}
+
+.place-suggestions li:hover,
+.place-suggestions li.active {
+  background: #f4f4f5;
+}
+
+.place-suggestions svg {
+  flex: 0 0 18px;
+}
+
+.place-suggestions strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.place-suggestions span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
 }
