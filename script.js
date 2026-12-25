@@ -66,6 +66,10 @@ function showScreen(index, enterAnimation) {
     startOtpCountdown();
   }
   if (current === 11) initTripMap();
+  if (current === 17) {
+    const chat = document.querySelector("#chatScroll");
+    if (chat) chat.scrollTop = chat.scrollHeight; // open a chat at its latest message
+  }
   refreshOnboarding();
 }
 
@@ -867,6 +871,35 @@ document.querySelectorAll("[data-flip-request]").forEach((button) => {
   });
 });
 
+// ---------- Voting: faces hop to what they voted for ----------
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// Animates a face from where it was (a DOMRect) to where it is now, in an arc with a soft landing.
+function hopFrom(face, from) {
+  if (reduceMotion.matches || !face.animate) return Promise.resolve();
+  const phone = face.closest(".phone");
+  const scale = phone ? phone.getBoundingClientRect().width / phone.offsetWidth || 1 : 1; // the phone can be shown smaller
+  const to = face.getBoundingClientRect();
+  const dx = (from.left + from.width / 2 - to.left - to.width / 2) / scale;
+  const dy = (from.top + from.height / 2 - to.top - to.height / 2) / scale;
+  return face
+    .animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(1.1, 0.8)`, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" },
+        {
+          transform: `translate(${dx * 0.45}px, ${Math.min(dy, 0) - 40 + dy * 0.1}px) scale(1.22)`,
+          offset: 0.5,
+          easing: "cubic-bezier(0.6, 0, 0.9, 0.5)",
+        },
+        { transform: "scale(1.25, 0.72)", offset: 0.86 },
+        { transform: "none" },
+      ],
+      { duration: 520 }
+    )
+    .finished.catch(() => {});
+}
+
 // ---------- Group Info: places-to-visit voting ----------
 
 const PLACE_VOTER_AVATARS = {
@@ -905,9 +938,117 @@ document.querySelectorAll("[data-place-voters]").forEach((row) => {
   voteBtn?.addEventListener("click", () => {
     const youVoted = row.dataset.placeYouVoted === "true";
     row.dataset.placeYouVoted = String(!youVoted);
+    const from = voteBtn.getBoundingClientRect();
     renderPlaceVoteRow(row);
+    const you = row.querySelector(".place-voter-avatars img:last-child");
+    if (!youVoted && you) hopFrom(you, from);
   });
 });
+
+// ---------- Group chat: "Where to next?" poll ----------
+
+const chatPoll = document.querySelector("#chatPoll");
+
+if (chatPoll) {
+  const title = chatPoll.querySelector("#chatPollTitle");
+  const sub = chatPoll.querySelector("#chatPollSub");
+  const options = [...chatPoll.querySelectorAll(".chat-poll-option")];
+  const faces = [...chatPoll.querySelectorAll(".chat-poll-face")];
+  const faceOf = (voter) => faces.find((face) => face.dataset.pollVoter === voter);
+  const optionOf = (place) => options.find((option) => option.dataset.pollPlace === place);
+  const nameOf = (place) => optionOf(place).querySelector("span").textContent;
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // What the others go for, depending on your pick. Goa is popular, Udupi can be talked into, Ladakh loses.
+  const FRIENDS = {
+    goa: { jiya: "goa", agastya: "udupi", sameer: "goa" },
+    udupi: { jiya: "goa", agastya: "udupi", sameer: "udupi" },
+    ladakh: { jiya: "goa", agastya: "goa", sameer: "goa" },
+  };
+  const THINKING = { jiya: 430, agastya: 640, sameer: 380 };
+  const votes = {};
+  let round = 0;
+
+  function castVote(voter, place) {
+    const face = faceOf(voter);
+    face.classList.remove("deciding");
+    const from = face.getBoundingClientRect();
+    const others = faces.filter((other) => other !== face);
+    const before = others.map((other) => other.getBoundingClientRect().left);
+    optionOf(place).querySelector(".chat-poll-seats").append(face);
+    votes[voter] = place;
+    if (reduceMotion.matches) return;
+
+    // Everyone else shuffles along to make room.
+    const phone = chatPoll.closest(".phone");
+    const scale = phone.getBoundingClientRect().width / phone.offsetWidth || 1;
+    others.forEach((other, i) => {
+      const dx = (before[i] - other.getBoundingClientRect().left) / scale;
+      if (Math.abs(dx) > 1 && !other.classList.contains("deciding")) {
+        other.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], {
+          duration: 300,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        });
+      }
+    });
+    // Lift the card while a face flies in, so it passes over its neighbours.
+    optionOf(place).style.zIndex = 3;
+    hopFrom(face, from).then(() => (optionOf(place).style.zIndex = ""));
+    // The card dips as the face lands.
+    optionOf(place).animate([{ translate: "0 0" }, { translate: "0 6px" }, { translate: "0 0" }], {
+      duration: 260,
+      delay: 430,
+      easing: "ease-out",
+    });
+  }
+
+  async function runPoll(place) {
+    const thisRound = ++round;
+    options.forEach((option) => {
+      option.classList.remove("won", "lost");
+      option.setAttribute("aria-pressed", String(option.dataset.pollPlace === place));
+    });
+    title.textContent = "Votes are coming in";
+    sub.textContent = "";
+    if (votes.you !== place) castVote("you", place);
+
+    const friends = ["jiya", "agastya", "sameer"].filter((friend) => votes[friend] !== FRIENDS[place][friend]);
+    friends.forEach((friend, i) => {
+      if (votes[friend]) return;
+      faceOf(friend).style.animationDelay = `${-i * 170}ms`;
+      faceOf(friend).classList.add("deciding");
+    });
+    await pause(620);
+    for (const friend of friends) {
+      if (thisRound !== round) return; // you changed your mind
+      castVote(friend, FRIENDS[place][friend]);
+      await pause(THINKING[friend]);
+    }
+    await pause(260);
+    if (thisRound !== round) return;
+
+    const count = {};
+    Object.values(votes).forEach((vote) => (count[vote] = (count[vote] || 0) + 1));
+    const winner = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    options.forEach((option) => option.classList.add(option.dataset.pollPlace === winner ? "won" : "lost"));
+    title.textContent = `${nameOf(winner)} it is!`;
+    sub.textContent = `${count[winner]} of ${faces.length} votes. ${
+      winner === place ? "Tap another to change your vote" : "You were outvoted"
+    }`;
+    if (!reduceMotion.matches) {
+      title.animate(
+        [
+          { transform: "scale(0.7)", opacity: 0 },
+          { transform: "scale(1.08)", opacity: 1, offset: 0.6 },
+          { transform: "none" },
+        ],
+        { duration: 380 }
+      );
+    }
+  }
+
+  options.forEach((option) => option.addEventListener("click", () => runPoll(option.dataset.pollPlace)));
+}
 
 // ---------- Report / Leave modal overlay ----------
 
