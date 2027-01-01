@@ -16,4 +16,4 @@ Plain HTML, CSS and JavaScript modules, with no build step. To run it locally, s
 | `talk.js`, `attach.js` | Messages, group chat, polls and attachments |
 | `data.js` | Sample people, places and trips |
 
-People, dates and prices are samples. The map uses Natural Earth data (public domain).
+People, dates and prices are samples. The map uses Natural Earth data (public domain). Activity icons are from Microsoft's Fluent Emoji (MIT licence).
