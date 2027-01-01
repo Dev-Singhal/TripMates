@@ -1,7 +1,7 @@
 // State and navigation.
 import { $, $$, me, phone, anim, rect, fly, face, ic, calm, buzz, hush } from './ui.js';
 import { PEOPLE, TRIPS } from './data.js';
-export const S = { first: '', last: '', birth: '', gender: '', city: '', budget: '', pace: '', stay: '', picks: new Set(), age: [20, 32], size: [4, 7], who: '', langs: [], rules: new Set(), sample: false, verified: false, saved: new Set(['goa']), sent: [], active: ['jaipur', 'g7'], mine: null, inbox: [], unread: 2, chats: { g7: [['mia', 'I know a beach shack with the best prawns'], ['you', 'Sold. Booking my flight tonight'], ['vikram', 'Landing at 11, who wants to share a cab?']] }, votes: null, filter: null, hideVerify: false, hidePhoto: false, askedPhoto: false, about: '' };
+export const S = { first: '', last: '', birth: '', gender: '', city: '', budget: '', pace: '', stay: '', picks: new Set(), age: [20, 32], size: [4, 7], who: '', langs: [], rules: new Set(), sample: false, verified: false, saved: new Set(['goa']), sent: [], met: new Set(['ishaan', 'mia', 'jiya', 'zoya', 'rohan']), active: ['jaipur', 'g7'], mine: null, inbox: [], unread: 2, chats: { g7: [['mia', 'I know a beach shack with the best prawns'], ['you', 'Sold. Booking my flight tonight'], ['vikram', 'Landing at 11, who wants to share a cab?']] }, votes: null, filter: null, hideVerify: false, hidePhoto: false, askedPhoto: false, about: '' };
 export const you = () => ({ ...PEOPLE.you, name: S.first || PEOPLE.you.name, last: S.first ? S.last : PEOPLE.you.last, city: S.city || PEOPLE.you.city, picks: S.picks.size ? [...S.picks] : PEOPLE.you.picks });
 // Start sign-up from a blank page.
 export function fresh() { Object.assign(S, { first: '', last: '', birth: '', gender: '', city: '', budget: '', pace: '', stay: '', picks: new Set(), age: [20, 32], size: [4, 7], who: '', langs: [], rules: new Set(), about: '', verified: false, filter: null, sample: false, hidePhoto: false, hideVerify: false, askedPhoto: false }); me.up = null; }
@@ -37,5 +37,7 @@ export const bar = (title = '', right = '', left = 'back') => `<header class="to
 export const onBack = (el, f = back) => { const b = $('[data-back]', el); if (b) b.onclick = () => f(); };
 export const tap = (el, sel, f) => $$(sel, el).forEach(b => { b.addEventListener('click', e => f(b, e)); });
 export const isActive = id => S.active.includes(id);
+// Calls are only for people you share a group with, have travelled with, or who are on either side of an open request.
+export const canCall = id => S.met.has(id) || S.inbox.includes(id) || !!S.mine?.crew.includes(id) || [...S.active, ...S.sent].some(t => TRIPS[t].crew.includes(id));
 export const tripOf = id => id === 'mine' ? S.mine : TRIPS[id];
 export { buzz };

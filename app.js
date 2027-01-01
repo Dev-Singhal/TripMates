@@ -2,7 +2,8 @@ import { $, $$, me } from './ui.js';
 import { PEOPLE } from './data.js';
 import { S, screens, go, stack, marks, fresh } from './core.js';
 import './join.js'; import './find.js'; import './mine.js'; import './talk.js';
-// Desktop only: a list to jump straight to any screen.
+// A list to jump straight to any screen, for testing. Visitors don't see it: it needs ?test in the address.
+if (new URLSearchParams(location.search).has('test') || 'test' in document.documentElement.dataset) document.documentElement.classList.add('test');
 const seed = () => { if (!S.first || !S.budget) S.sample = true; S.first ||= 'Dev'; S.last ||= 'Singhal'; S.birth ||= '14/06/2002'; S.city ||= 'Gurgaon'; S.gender ||= 'Male'; if (!S.picks.size) ['food', 'nature', 'culture'].forEach(k => S.picks.add(k)); if (!S.langs.length) S.langs = ['English', 'Hindi']; if (!S.rules.size) S.rules.add(0); S.budget ||= 'Moderate'; S.pace ||= 'Balanced'; S.stay ||= 'Homestay'; S.who ||= 'Open to all'; if (!me.has && S.sample) { me.set('img/you.jpg', 'img/you-f.jpg'); PEOPLE.you.pos = '45% 22%'; } };
 const JOIN = ['welcome', 'otp', 'about', 'vibe', 'crew'];
 const MAP = [['Join', [['Welcome', 'welcome'], ['About you', 'about'], ['Your vibe', 'vibe', 1], ['Your crew', 'crew', 0], ['Our promise', 'promise']]], ['Find a trip', [['Explore', 'explore'], ['Goa groups', 'place', 'goa'], ['Trip and people', 'trip', 'dharamshala'], ['Verify', 'verify'], ['Create a trip', 'create', 0]]], ['Travel together', [['Messages', 'messages', 'active'], ['Group chat', 'chat', 'jaipur'], ['Group info', 'group', 'jaipur'], ['Someone’s profile', 'member', 'sameer'], ['Your profile', 'profile'], ['Edit profile', 'edit']]]];

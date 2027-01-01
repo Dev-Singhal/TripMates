@@ -23,8 +23,8 @@ h1,h2,h3,h4,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}img{display:
  .phone.lite .sb{color:#fff}
 }
 @media(min-width:680px){
- .stage{grid-template-columns:minmax(0,168px) auto;gap:clamp(24px,7vw,96px);padding:0 20px}
- .map{display:block;max-height:100vh;overflow:auto;padding:16px 0 16px 10px;scrollbar-width:none;font-size:14px}
+ .test .stage{grid-template-columns:minmax(0,168px) auto;gap:clamp(24px,7vw,96px);padding:0 20px}
+ .test .map{display:block;max-height:100vh;overflow:auto;padding:16px 0 16px 10px;scrollbar-width:none;font-size:14px}
  .map h1{font-size:20px;line-height:1.15;letter-spacing:-.015em;font-weight:700;margin-bottom:10px}
  .map h2{font-size:13px;font-weight:400;color:var(--mute);margin:12px 0 2px}
  .map button{display:block;width:100%;text-align:left;padding:5px 10px;margin-left:-10px;border-radius:8px;font-weight:500;transition:background .2s}

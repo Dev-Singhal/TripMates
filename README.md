@@ -8,7 +8,7 @@ Plain HTML, CSS and JavaScript modules, with no build step. To run it locally, s
 
 | File | What it holds |
 |---|---|
-| `app.js` | Start-up and the desktop screen list |
+| `app.js` | Start-up |
 | `core.js`, `ui.js` | Navigation, shared state and components |
 | `join.js`, `heroes.js` | Welcome and onboarding |
 | `find.js`, `map.js` | Explore, trips, filters and the map |
